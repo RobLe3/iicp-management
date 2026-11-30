@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve exclusive Unix controller ownership through graceful shutdown and restart (#172). Add non-activating external-evaluator conformance vectors (#171); local authority is unchanged.
+
 - Prepare maintained TLS, trust-store, async and transport dependency pins with stronger source security floors. Existing feature, protocol and authority boundaries are unchanged; no publication or new qualification credit is granted.
 
 

@@ -14,6 +14,13 @@ For a bounded five-minute evaluation, packaged-crate rules and the offline
 bundle procedure, see the
 [`0.11 developer-preview installation guide`](docs/DEVELOPER_PREVIEW_INSTALLATION.md).
 
+## Engineering status
+
+Management was the domain-local control component in the [original PRE-1 integration campaign](https://github.com/RobLe3/iicp-qualification/blob/2741222c39e9b6574ac758287a52e662f47819d5/reports/FINAL-QUALIFICATION-SUMMARY.md). That result applies to the frozen candidate and its assigned configurations. It does not authorize remote administration.
+For changes after the frozen campaign, see the [September–November engineering report](https://github.com/RobLe3/iicp-qualification/blob/main/reports/QUALITY-PROGRESS-2026-09-TO-2026-11.md).
+
+[The Unix controller correction](https://github.com/RobLe3/iicp-management/pull/172) preserves exclusive ownership through graceful shutdown and restart. Retaining state across restarts does not, by itself, prove that only one controller owns the endpoint. Separately, [external-evaluator conformance vectors](https://github.com/RobLe3/iicp-management/pull/171) exercise the proposed interface without activating an evaluator or transferring local authorization. These are development-source changes, not deployment evidence or a qualified successor.
+
 ## Why this foundation exists
 
 An administrator should be able to describe an operational requirement in

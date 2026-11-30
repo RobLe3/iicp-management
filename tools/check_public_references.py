@@ -18,6 +18,7 @@ PUBLIC_PROJECT_REPOSITORIES = {
     "iicp-directory-rust",
     "iicp-management",
     "iicp-node-monitor",
+    "iicp-qualification",
     "iicp-web-node",
 }
 REFERENCE = re.compile(r"(?:https://github\.com/)?RobLe3/([A-Za-z0-9_.-]+)")
