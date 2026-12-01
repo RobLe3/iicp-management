@@ -77,7 +77,7 @@ def main():
         artifact = f["artifacts"]
         require(f["source_commit"] == SOURCE and f["build_target"] == target and f["source_version"] == "0.11.0"
                 and len(artifact) == 1 and artifact[0] == dict(kind="binary", target=target, name=archive.name,
-                sha256=digest(archive.read_bytes()), size_bytes=archive.stat().st_size), "fragment")
+                sha256="sha256:" + digest(archive.read_bytes()), size_bytes=archive.stat().st_size), "fragment")
         rows = json.loads(report.read_bytes())
         require(rows["source_commit"] == SOURCE and rows["target"] == target and
                 [r["id"] for r in rows["steps"]] == STEPS and
