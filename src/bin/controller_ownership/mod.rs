@@ -662,8 +662,82 @@ impl ControllerOwnership {
 mod release_tests {
     use super::*;
 
+    // bind() temporarily changes the Unix process umask. Run each real bind
+    // scenario in its own test process, never in the concurrent suite parent.
+    fn in_isolated_process(case: &str) -> bool {
+        use std::io::{Read, Seek};
+        use std::process::{Child, Command, Stdio};
+        use std::time::{Duration, Instant};
+
+        const MARKER: &str = "IICP_TEST_CONTROLLER_OWNERSHIP_CHILD";
+        let name = format!("controller_ownership::release_tests::{case}");
+        let args = ["--exact", &name, "--format", "pretty", "--color", "never"];
+        if let Some(selected) = std::env::var_os(MARKER) {
+            assert_eq!(selected.to_str(), Some(name.as_str()), "wrong child case");
+            assert!(
+                std::env::args().skip(1).eq(args.iter().copied()),
+                "wrong child arguments"
+            );
+            // Also bound the child if its parent is interrupted after spawn.
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_secs(30));
+                std::process::exit(124);
+            });
+            return true;
+        }
+
+        // Guard cleanup even if polling or an assertion panics. These cases
+        // open only local fixture files/sockets; they do not spawn descendants.
+        struct Owned(Child);
+        impl Drop for Owned {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+
+        let mut output = tempfile::tempfile().expect("create child output");
+        let mut child = Owned(
+            Command::new(std::env::current_exe().expect("current test executable"))
+                .args(args)
+                .env(MARKER, &name)
+                .stdin(Stdio::null())
+                .stdout(output.try_clone().expect("duplicate output"))
+                .spawn()
+                .expect("start isolated ownership test"),
+        );
+        let deadline = Instant::now() + Duration::from_secs(35);
+        let status = loop {
+            if let Some(status) = child.0.try_wait().expect("read child status") {
+                break status;
+            }
+            assert!(Instant::now() < deadline, "isolated {name} timed out");
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        output.rewind().expect("rewind child output");
+        let mut report = String::new();
+        output
+            .take(8193)
+            .read_to_string(&mut report)
+            .expect("child report");
+        assert!(report.len() <= 8192, "oversize child report");
+        assert!(status.success(), "isolated {name}: {status}; {report}");
+        // libtest exits zero if a renamed or misspelled exact filter selects
+        // nothing. Require the named positive result, not exit status alone.
+        assert_eq!(report.lines().filter(|l| *l == "running 1 test").count(), 1);
+        let success = format!("test {name} ... ok");
+        assert_eq!(report.lines().filter(|l| *l == success.as_str()).count(), 1);
+        assert!(report
+            .lines()
+            .any(|l| l.starts_with("test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;")));
+        false
+    }
+
     #[test]
     fn incomplete_retirement_keeps_database_gate_closed() {
+        if !in_isolated_process("incomplete_retirement_keeps_database_gate_closed") {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         // DB sorts after the endpoint: release order must not depend on names.
@@ -686,6 +760,11 @@ mod release_tests {
 
     #[test]
     fn final_claim_removal_allows_handoff_but_failed_sync_is_not_clean_success() {
+        if !in_isolated_process(
+            "final_claim_removal_allows_handoff_but_failed_sync_is_not_clean_success",
+        ) {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let database = dir.path().join("db");
@@ -714,6 +793,9 @@ mod release_tests {
 
     #[test]
     fn unproved_endpoint_identity_retains_names_and_claims() {
+        if !in_isolated_process("unproved_endpoint_identity_retains_names_and_claims") {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let database = dir.path().join("db");
